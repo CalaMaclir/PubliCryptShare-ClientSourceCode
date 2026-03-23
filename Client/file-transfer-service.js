@@ -115,15 +115,7 @@ export const FileTransferService = {
             throw new Error("有効期限が切れているため送信できません。ページをリロードしてください。");
         }
 
-        // ★修正: サーバーから返されたエラーメッセージ(429のスロットリング等)を取り出して表示するように変更
-        if (!urlRes.ok) {
-            let errorMsg = "アップロードURLの取得に失敗しました。";
-            try {
-                const errData = await urlRes.json();
-                if (errData.error) errorMsg = errData.error;
-            } catch (e) { }
-            throw new Error(errorMsg);
-        }
+        if (!urlRes.ok) throw new Error("アップロードURLの取得に失敗しました。");
         const { uploadUrl, shareId } = await urlRes.json();
 
         console.log(`S3へ暗号化ファイルを直接アップロードします... (${currentIndex + 1}/${itemsCount})`);

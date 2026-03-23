@@ -67,58 +67,53 @@
     <div class="container">
         <header style="border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <h1 style="margin: 0; font-size: 1.5em;" data-i18n="app_title">PubliCryptShare</h1>
-                <button id="lang-toggle-btn" class="btn" style="background: #999; padding: 5px 10px; font-size: 0.8em;" data-i18n="btn_lang">JP / EN</button>
+                <h1 style="margin: 0; font-size: 1.5em;">PubliCryptShare</h1>
+                <button class="btn" style="background: #999; padding: 5px 10px; font-size: 0.8em;">JP / EN</button>
             </div>
 
             <div id="coupon-management-row" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <select id="coupon-selector" style="display: none; padding: 5px; border-radius: 4px; border: 1px solid #ccc; font-size: 0.85em; max-width: 500px;">
-                    <option value="" data-i18n="opt_account_switch">-- アカウント切替 --</option>
+                    <option value="">-- アカウント切替 --</option>
                 </select>
 
                 <span id="user-role-badge" style="padding: 5px 10px; border-radius: 4px; font-weight: bold; font-size: 0.85em; display: none; white-space: nowrap;"></span>
 
-                <button id="manage-btn" class="btn" style="background: #757575; padding: 5px 10px; font-size: 0.8em; display: none;" title="管理メニュー" data-i18n="btn_manage">管理</button>
+                <button id="manage-btn" class="btn" style="background: #757575; padding: 5px 10px; font-size: 0.8em; display: none;" title="管理メニュー">管理</button>
             </div>
         </header>
         <section id="login-section" class="section active">
-            <h2 data-i18n="welcome_login">ようこそ！セキュアなファイル共有システム PubliCryptShare へ</h2>
-            <p data-i18n="desc_login">クーポンコードを入力してください。</p>
+            <h2>ようこそ！セキュアなファイル共有システム PubliCryptShare へ</h2>
+            <p>クーポンコードを入力してください。</p>
 
-            <div id="login-crypto-status" style="margin-bottom: 10px; font-size: 0.85em; font-weight: bold;" data-i18n="status_checking">暗号化機能の確認中...</div>
+            <div id="login-crypto-status" style="margin-bottom: 10px; font-size: 0.85em; font-weight: bold;">暗号化機能の確認中...</div>
 
-            <input type="password" id="coupon-input" class="input-text" placeholder="クーポンコードを入力" data-i18n="placeholder_coupon">
+            <input type="password" id="coupon-input" class="input-text" placeholder="クーポンコードを入力">
             <div style="display: flex; gap: 10px;">
-                <button id="login-btn" class="btn" data-i18n="btn_join">参加</button>
-                <button id="init-app-btn" class="btn" style="background: #b71c1c;" data-i18n="btn_init">初期化</button>
+                <button id="login-btn" class="btn">参加</button>
+                <button id="init-app-btn" class="btn" style="background: #b71c1c;">初期化</button>
             </div>
         </section>
 
         <section id="verification-section" class="section">
-            <h2 data-i18n="auth_title">ホスト認証（メール確認）</h2>
-            <p data-i18n="auth_desc1">初回アクセスのため、ご登録のメールアドレス宛に認証コードを送信しました。</p>
-            <p data-i18n="auth_desc2">メールに記載されている認証コードを入力してください。</p>
-            <input type="text" id="verification-token-input" class="input-text" placeholder="認証コード (6桁の数字など)" data-i18n="placeholder_auth">
-            <button id="verify-btn" class="btn" data-i18n="btn_verify">認証する</button>
-            <button id="back-to-login-btn" class="btn" style="background: #999; margin-left: 10px;" data-i18n="btn_back">戻る</button>
+            <h2>ホスト認証（メール確認）</h2>
+            <p>初回アクセスのため、ご登録のメールアドレス宛に認証コードを送信しました。</p>
+            <p>メールに記載されている認証コードを入力してください。</p>
+            <input type="text" id="verification-token-input" class="input-text" placeholder="認証コード (6桁の数字など)">
+            <button id="verify-btn" class="btn">認証する</button>
+            <button id="back-to-login-btn" class="btn" style="background: #999; margin-left: 10px;">戻る</button>
         </section>
 
         <section id="onboarding-section" class="section">
-            <h2 data-i18n="welcome_onboard">ようこそ！セキュアなファイル共有システム PubliCryptShare へ</h2>
-            <p data-i18n="onboard_desc1">あなたはシステムに招待されています。</p>
-            <p data-i18n="onboard_desc2">あなたのメールアドレスを入力してください。</p>
+            <h2>ようこそ！セキュアなファイル共有システム PubliCryptShare へ</h2>
+            <p>あなたはシステムに招待されています。</p>
+            <p>あなたのメールアドレスを入力してください。</p>
 
-            <div id="onboarding-crypto-status" style="margin-bottom: 10px; font-size: 0.85em; font-weight: bold;" data-i18n="status_checking">暗号化機能の確認中...</div>
+            <div id="onboarding-crypto-status" style="margin-bottom: 10px; font-size: 0.85em; font-weight: bold;">暗号化機能の確認中...</div>
 
-            <input type="email" id="guest-email" class="input-text" placeholder="あなたのメールアドレス" data-i18n="placeholder_email">
-            <p data-i18n="onboard_desc3">システムの準備をしています。</p>
-
-            <div style="display: flex; gap: 10px;">
-                <button id="generate-keys-btn" class="btn" data-i18n="btn_join_sys">システムに参加する</button>
-                <button id="init-app-onboarding-btn" class="btn" style="background: #b71c1c;" data-i18n="btn_init">初期化</button>
-            </div>
-
-            <div id="key-gen-progress" style="display: none; margin-top: 10px; color: #5c6bc0;" data-i18n="onboard_progress">
+            <input type="email" id="guest-email" class="input-text" placeholder="あなたのメールアドレス">
+            <p>システムの準備をしています。</p>
+            <button id="generate-keys-btn" class="btn">システムに参加する</button>
+            <div id="key-gen-progress" style="display: none; margin-top: 10px; color: #5c6bc0;">
                 必要となる情報を作成し、システムに登録しています...
             </div>
         </section>
@@ -128,9 +123,8 @@
 
                 <div style="flex: 1;">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e8eaf6; padding-bottom: 5px; margin-bottom: 15px;">
-                        <h3 style="margin: 0;" data-i18n="dash_send_title">ファイル・メッセージを送信</h3>
+                        <h3 style="margin: 0;">ファイル・メッセージを送信</h3>
                         <button id="reload-recipient-btn" class="btn" style="background: transparent; color: #5c6bc0; padding: 5px 10px; border: 1px solid #5c6bc0; border-radius: 4px; display: flex; align-items: center; gap: 5px; cursor: pointer;" title="送信先を更新">
-                            <span style="display: none;" data-i18n="btn_update_dest">送信先を更新</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="23 4 23 10 17 10"></polyline>
                                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -141,27 +135,26 @@
 
                     <div style="display: flex; gap: 10px; margin-bottom: 10px;">
                         <select id="recipient-select" class="input-text" style="flex: 1; margin-bottom: 0;">
-                            <option value="" data-i18n="select_dest">-- 送信先を選択 --</option>
+                            <option value="">-- 送信先を選択 --</option>
                         </select>
-                        <button id="delete-contact-btn" class="btn" style="background: #d32f2f; display: none; padding: 10px;" title="選択した送信先を削除" data-i18n="btn_delete">削除</button>
+                        <button id="delete-contact-btn" class="btn" style="background: #d32f2f; display: none; padding: 10px;" title="選択した送信先を削除">削除</button>
                     </div>
 
-                    <textarea id="message-input" class="input-text" rows="3" placeholder="メッセージを入力 (任意)" data-i18n="placeholder_msg"></textarea>
+                    <textarea id="message-input" class="input-text" rows="3" placeholder="メッセージを入力 (任意)"></textarea>
 
                     <div id="file-drop-zone" class="drop-zone">
-                        <span data-i18n="drop_zone_line1">ファイルをここにドロップ</span><br>
-                        <span data-i18n="drop_zone_line2">またはクリックして選択</span>
+                        ファイルをここにドロップ<br>またはクリックして選択
                         <input type="file" id="file-input" style="display: none;" multiple>
                     </div>
 
-                    <button id="send-btn" class="btn" style="width: 100%;" data-i18n="btn_send">送信</button>
+                    <button id="send-btn" class="btn" style="width: 100%;">送信</button>
 
                     <div id="invite-area" style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; display: none;">
-                        <h3 data-i18n="invite_title">新規ゲストを招待</h3>
-                        <p style="font-size: 0.85em; color: #666; margin-bottom: 10px;" data-i18n="invite_note">※招待できるゲストの人数および日数はご利用のプラン等により異なります。</p>
+                        <h3>新規ゲストを招待</h3>
+                        <p style="font-size: 0.85em; color: #666; margin-bottom: 10px;">※招待できるゲストは最大5人までです。</p>
 
-                        <input type="email" id="invite-email" class="input-text" placeholder="招待する人のメールアドレス" data-i18n="placeholder_invite">
-                        <button id="send-invite-btn" class="btn" style="background: #2e7d32;" data-i18n="btn_send_invite">招待メールを送信</button>
+                        <input type="email" id="invite-email" class="input-text" placeholder="招待する人のメールアドレス">
+                        <button id="send-invite-btn" class="btn" style="background: #2e7d32;">招待メールを送信</button>
                     </div>
                 </div>
 
@@ -169,11 +162,10 @@
                 <div style="flex: 1; border-left: 1px solid #eee; padding-left: 20px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e8eaf6; padding-bottom: 5px; margin-bottom: 15px;">
                         <h3 style="margin: 0; display: flex; align-items: center; gap: 10px;">
-                            <span data-i18n="inbox_title">送受信箱</span>
+                            送受信箱
                             <span id="storage-usage-display" style="font-size: 0.7em; font-weight: normal; color: #666;"></span>
                         </h3>
                         <button id="reload-inbox-btn" class="btn" style="background: transparent; color: #5c6bc0; padding: 5px 10px; border: 1px solid #5c6bc0; border-radius: 4px; display: flex; align-items: center; gap: 5px; cursor: pointer;" title="送受信箱を更新">
-                            <span style="display: none;" data-i18n="btn_update_inbox">送受信箱を更新</span>
                             <svg id="reload-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="23 4 23 10 17 10"></polyline>
                                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -190,15 +182,15 @@
 
     <div id="manage-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
         <div style="background: #fff; padding: 20px; border-radius: 8px; max-width: 400px; width: 90%; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
-            <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;" data-i18n="manage_title">管理メニュー</h3>
+            <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;">管理メニュー</h3>
 
-            <button id="manage-delete-host-btn" class="btn" style="width: 100%; margin-bottom: 10px; background: #f57c00; display: none;" data-i18n="btn_del_host">この端末の認証を削除</button>
-            <button id="manage-delete-guest-btn" class="btn" style="width: 100%; margin-bottom: 10px; background: #f57c00; display: none;" data-i18n="btn_del_guest">このゲストアカウントを削除</button>
-            <button id="manage-revoke-others-btn" class="btn" style="width: 100%; margin-bottom: 15px; background: #d32f2f; display: none;" data-i18n="btn_revoke_others">この端末以外すべての認証を削除</button>
+            <button id="manage-delete-host-btn" class="btn" style="width: 100%; margin-bottom: 10px; background: #f57c00; display: none;">この端末の認証を削除</button>
+            <button id="manage-delete-guest-btn" class="btn" style="width: 100%; margin-bottom: 10px; background: #f57c00; display: none;">このゲストアカウントを削除</button>
+            <button id="manage-revoke-others-btn" class="btn" style="width: 100%; margin-bottom: 15px; background: #d32f2f; display: none;">この端末以外すべての認証を削除</button>
 
-            <button id="manage-clear-all-btn" class="btn" style="width: 100%; margin-bottom: 20px; background: #b71c1c;" data-i18n="btn_init_all">端末に記憶されている内容を初期化</button>
+            <button id="manage-clear-all-btn" class="btn" style="width: 100%; margin-bottom: 20px; background: #b71c1c;">端末に記憶されている内容を初期化</button>
 
-            <button id="manage-close-btn" class="btn" style="width: 100%; background: #999;" data-i18n="btn_close">閉じる</button>
+            <button id="manage-close-btn" class="btn" style="width: 100%; background: #999;">閉じる</button>
         </div>
     </div>
 

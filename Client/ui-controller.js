@@ -4,7 +4,6 @@
 // ============================================================
 
 import { Config } from './libs/config.js'; // ★追加: 設定ファイルのインポート
-import { I18n } from './i18n.js';          // ★追加: 多言語対応
 import { CryptoHash } from './crypto-hash.js';
 import { CryptoKX } from './crypto-kx.js';
 import { Utils } from './crypto-service.js';
@@ -104,11 +103,9 @@ function el(tag, attributes, ...children) {
 async function setActiveHostContext(hash, email, exp, title) { // ★引数にtitleを追加
     await KeyStore.saveKeyPair('publichat_coupon_hash', hash);
     await KeyStore.saveKeyPair('publichat_host_email', email);
-    // ★修正: expがnull(無期限)の場合は明確に'UNLIMITED'として保存し、未取得状態と区別する
-    await KeyStore.saveKeyPair('publichat_coupon_exp', exp === null ? 'UNLIMITED' : exp);
+    await KeyStore.saveKeyPair('publichat_coupon_exp', exp);
     await KeyStore.saveKeyPair('publichat_coupon_title', title || null); // ★追加
 }
-
 // UI：セレクターの更新
 async function refreshCouponSelector() {
     const selector = document.getElementById('coupon-selector');
@@ -130,7 +127,7 @@ async function refreshCouponSelector() {
             opt.value = c.hash;
 
             // ★変更: タイトルがあれば「タイトル (メールアドレス)」の形式にする
-            const safeEmail = c.email || I18n.t('unknown');
+            const safeEmail = c.email || "アドレス未登録";
             const displayEmail = safeEmail.length > 20 ? safeEmail.substring(0, 17) + '...' : safeEmail;
             const displayText = c.title ? `${c.title} (${displayEmail})` : displayEmail;
 
@@ -156,7 +153,7 @@ async function refreshCouponSelector() {
         // 3. 新規追加オプション
         const addNewOpt = document.createElement('option');
         addNewOpt.value = "_ADD_NEW_";
-        addNewOpt.textContent = I18n.t('opt_add_new');
+        addNewOpt.textContent = "+ 新しいクーポンを追加";
         selector.appendChild(addNewOpt);
     } else {
         selector.style.display = 'none';
@@ -166,6 +163,8 @@ async function refreshCouponSelector() {
         }
     }
 }
+
+
 
 // 相互招待（ホスト間）の登録ロジック
 async function registerExistingHostKey(inviteToken, email, hostHash) {
@@ -188,7 +187,7 @@ async function registerExistingHostKey(inviteToken, email, hostHash) {
 
         // ★修正: サーバーから返されたエラー内容を表示できるようにする
         if (!res.ok) {
-            let errorMsg = I18n.t('alert_error');
+            let errorMsg = "接続に失敗しました。";
             try {
                 const errData = await res.json();
                 if (errData.error) errorMsg = errData.error;
@@ -199,10 +198,10 @@ async function registerExistingHostKey(inviteToken, email, hostHash) {
         // ★修正: ホスト間登録完了後はキャッシュトークンをクリアする
         await KeyStore.saveKeyPair('last_invite_token', null);
 
-        alert(I18n.t('alert_reg_complete'));
+        alert("コンタクトの登録が完了しました！");
         await setupDashboard(true);
     } catch (err) {
-        alert(I18n.t('alert_error') + err.message);
+        alert("エラー: " + err.message);
     }
 }
 
@@ -278,7 +277,7 @@ function bindManageEvents() {
         deleteHostBtn.onclick = async () => {
             const currentHash = await KeyStore.getKeyPair('publichat_coupon_hash');
             if (!currentHash) return;
-            if (!confirm(I18n.t('confirm_del_host'))) return;
+            if (!confirm("このアカウントの認証をこの端末から削除しますか？")) return;
 
             await KeyStore.removeCouponFromList(currentHash);
             const remaining = await KeyStore.getAllCoupons();
@@ -309,10 +308,10 @@ function bindManageEvents() {
             const guestEmail = await KeyStore.getKeyPair('publichat_guest_email');
             if (!guestEmail) return;
 
-            if (!confirm(I18n.t('confirm_del_guest'))) return;
+            if (!confirm("ゲストアカウントをこのブラウザおよびサーバーから完全に削除しますか？\n（再度利用するにはホストからの再招待が必要です）")) return;
 
             const originalText = deleteGuestBtn.innerText;
-            deleteGuestBtn.innerText = I18n.t('btn_deleting');
+            deleteGuestBtn.innerText = "削除中...";
             deleteGuestBtn.disabled = true;
 
             const guestToken = await KeyStore.getKeyPair('last_invite_token');
@@ -327,10 +326,10 @@ function bindManageEvents() {
                         if (res.status === 404) {
                             console.warn("対象のエントリーは既にサーバーから削除されていました。削除成功として扱います。");
                         } else {
-                            throw new Error(I18n.t('err_delete_failed'));
+                            throw new Error("削除に失敗しました。");
                         }
                     }
-                    alert(I18n.t('alert_del_complete'));
+                    alert("削除が完了しました。");
 
                     loadRecipients(false);
                     if (UI.recipientSelect) UI.recipientSelect.value = "";
@@ -367,17 +366,17 @@ function bindManageEvents() {
 
     if (revokeOthersBtn) {
         revokeOthersBtn.onclick = async () => {
-            if (!confirm(I18n.t('confirm_revoke'))) return;
+            if (!confirm("この端末以外のすべての認証（他のブラウザや端末の鍵）を無効化しますか？\n他の端末からは通信できなくなります。")) return;
 
             revokeOthersBtn.disabled = true;
-            revokeOthersBtn.innerText = I18n.t('btn_processing');
+            revokeOthersBtn.innerText = "処理中...";
 
             try {
                 const currentHash = await KeyStore.getKeyPair('publichat_coupon_hash');
                 const hostEmail = await KeyStore.getKeyPair('publichat_host_email');
                 const serializedKey = await KeyStore.getKeyPair(hostEmail);
 
-                if (!serializedKey) throw new Error(I18n.t('err_no_priv_key'));
+                if (!serializedKey) throw new Error("この端末の鍵が見つかりません。");
 
                 const myKeyPair = await CryptoKX.deserializeKeyPair(serializedKey);
                 const pubKeyRaw = await CryptoKX.exportPubRaw(myKeyPair);
@@ -393,7 +392,7 @@ function bindManageEvents() {
                 });
 
                 if (!res.ok) {
-                    throw new Error(I18n.t('err_revoke_failed'));
+                    throw new Error("他の端末の認証削除に失敗しました。");
                 }
                 // ★追加: 自分の認証だけに絞られたので数を1に更新
                 const coupons = await KeyStore.getAllCoupons();
@@ -404,12 +403,12 @@ function bindManageEvents() {
                     refreshCouponSelector();
                 }
 
-                alert(I18n.t('alert_revoke_complete'));
+                alert("この端末以外の認証をすべて削除しました。");
             } catch (err) {
-                alert(I18n.t('alert_error') + err.message);
+                alert("エラー: " + err.message);
             } finally {
                 revokeOthersBtn.disabled = false;
-                revokeOthersBtn.innerText = I18n.t('btn_revoke_others_normal');
+                revokeOthersBtn.innerText = "この端末以外すべての認証を削除";
                 manageModal.style.display = 'none';
             }
         };
@@ -417,18 +416,19 @@ function bindManageEvents() {
 
     if (clearAllBtn) {
         clearAllBtn.onclick = async () => {
-            if (!confirm(I18n.t('confirm_init_all'))) return;
+            if (!confirm("この端末に記憶されているすべてのデータ（鍵、セッション等）を完全に初期化しますか？\nこの操作は元に戻せません。")) return;
 
             try {
                 await KeyStore.clearAllData();
-                alert(I18n.t('alert_init_complete'));
+                alert("初期化が完了しました。ページを再読み込みします。");
                 location.reload();
             } catch (err) {
-                alert(I18n.t('alert_init_error') + err.message);
+                alert("初期化中にエラーが発生しました。");
             }
         };
     }
 }
+
 
 function refreshUIElements() {
     UI = {
@@ -481,16 +481,12 @@ function showSection(sectionName) {
 // 初期化関数
 async function init() {
     console.log("アプリ初期化中...");
-
-    // ★追加: 言語設定の読み込みとUIへの適用
-    I18n.init();
-
     try {
         const capabilities = await CryptoKX.detectCapabilities();
 
         // ★追加: 暗号化通信が利用可能かどうかを判定し、ログイン・オンボーディング画面に表示
         const isCryptoAvailable = capabilities && capabilities.length > 0;
-        const statusText = isCryptoAvailable ? I18n.t('crypto_ok') : I18n.t('crypto_ng');
+        const statusText = isCryptoAvailable ? "✅ お使いのブラウザでシステムをご利用になれます" : "❌ お使いのブラウザではシステムをご利用になれません";
         const statusColor = isCryptoAvailable ? "#2e7d32" : "#c62828";
 
         const loginStatus = document.getElementById('login-crypto-status');
@@ -516,7 +512,7 @@ async function init() {
 
         // ★修正点A: URLから直接招待リンクを踏んだ場合のみ、相互招待の承諾ダイアログを出す
         if (inviteTokenUrl && currentHostHash && currentHostEmail) {
-            const confirmConnect = confirm(I18n.t('confirm_connect', { email: currentHostEmail }));
+            const confirmConnect = confirm(`${currentHostEmail} としてこの招待を承諾し、コンタクトリストに登録しますか？`);
             if (confirmConnect) {
                 await registerExistingHostKey(inviteTokenUrl, currentHostEmail, currentHostHash);
                 window.history.replaceState({}, document.title, window.location.pathname);
@@ -533,9 +529,11 @@ async function init() {
             return;
         }
 
-        //------
         // --- 以下、ゲストまたは未ログイン時の処理 ---
         let inviteToken = inviteTokenUrl || await KeyStore.getKeyPair('last_invite_token');
+
+
+
 
         if (inviteToken) {
             console.log("招待リンクからのアクセス:", inviteToken);
@@ -545,7 +543,7 @@ async function init() {
             const currentHostEmail = await KeyStore.getKeyPair('publichat_host_email');
 
             if (currentHostHash && currentHostEmail) {
-                const confirmConnect = confirm(I18n.t('confirm_connect', { email: currentHostEmail }));
+                const confirmConnect = confirm(`${currentHostEmail} としてこの招待を承諾し、コンタクトリストに登録しますか？`);
                 if (confirmConnect) {
                     await registerExistingHostKey(inviteToken, currentHostEmail, currentHostHash);
                     // URLパラメータをクリアしてリロード（二重処理防止）
@@ -554,7 +552,11 @@ async function init() {
                 }
             }
 
-            // ★修正: ここにあった無条件の tokens.push(inviteToken) のブロックを削除し、成功時のみ処理するように後方に移動します
+            let tokens = await KeyStore.getKeyPair('my_invite_tokens') || [];
+            if (!tokens.includes(inviteToken)) {
+                tokens.push(inviteToken);
+                await KeyStore.saveKeyPair('my_invite_tokens', tokens);
+            }
 
             const guestEmail = await KeyStore.getKeyPair('publichat_guest_email');
             let hasValidKeyData = false;
@@ -570,7 +572,7 @@ async function init() {
 
                         // 既存の鍵に ML-KEM 鍵が含まれていない場合は再生成させる
                         if (keyPair && !keyPair.mlkem) {
-                            throw new Error(I18n.t('err_no_mlkem'));
+                            throw new Error("既存の鍵データに ML-KEM 鍵が含まれていません。");
                         }
                         hasValidKeyData = true;
                     } catch (err) {
@@ -591,55 +593,34 @@ async function init() {
             if (hasValidKeyData) {
                 console.log("既存の正常なゲスト鍵を発見しました。");
 
-                let registerSuccess = true;
+                await KeyStore.saveKeyPair('last_invite_token', inviteToken);
 
                 // ★追加: 新しいホストからの招待リンクを踏んだ場合、既存の鍵でサイレントに登録を済ませる
-                if (inviteTokenUrl) {
-                    try {
-                        const myKeyPair = await CryptoKX.deserializeKeyPair(serializedKey);
-                        const pubKeyRaw = await CryptoKX.exportPubRaw(myKeyPair);
-                        const pubKeyB64 = Utils.b64urlEncode(pubKeyRaw);
-                        const res = await fetch(`${API_BASE_URL}/register-key`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                inviteToken: inviteToken,
-                                publicKey: pubKeyB64,
-                                email: guestEmail
-                            })
-                        });
+                try {
+                    const myKeyPair = await CryptoKX.deserializeKeyPair(serializedKey);
+                    const pubKeyRaw = await CryptoKX.exportPubRaw(myKeyPair);
+                    const pubKeyB64 = Utils.b64urlEncode(pubKeyRaw);
+                    const res = await fetch(`${API_BASE_URL}/register-key`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            inviteToken: inviteToken,
+                            publicKey: pubKeyB64,
+                            email: guestEmail
+                        })
+                    });
 
-                        if (!res.ok) {
-                            const err = await res.json();
-                            // 既に登録済みのエラー(403)は、ページリロード時などにも出る正常な挙動のため無視する
-                            if (err.error !== "この招待リンクは既に鍵が登録されています。鍵を更新する場合はホストに再招待を依頼してください。") {
-                                alert(I18n.t('alert_auto_reg_failed') + err.error);
-                                registerSuccess = false; // ★失敗フラグを立てる
-                            }
+                    if (!res.ok) {
+                        const err = await res.json();
+                        // 既に登録済みのエラー(403)は、ページリロード時などにも出る正常な挙動のため無視する
+                        if (err.error !== "この招待リンクは既に鍵が登録されています。鍵を更新する場合はホストに再招待を依頼してください。") {
+                            alert(`新しいホスト（送信先）への自動登録に失敗しました:\n${err.error}`);
                         }
-                    } catch (e) {
-                        console.warn("バックグラウンド鍵登録スキップ:", e);
-                        registerSuccess = false;
                     }
+                } catch (e) {
+                    console.warn("バックグラウンド鍵登録スキップ:", e);
                 }
-
-                if (registerSuccess) {
-                    // ★登録成功時、または既存セッションの復帰時のみトークンを保存・追加する
-                    await KeyStore.saveKeyPair('last_invite_token', inviteToken);
-
-                    let tokens = await KeyStore.getKeyPair('my_invite_tokens') || [];
-                    if (!tokens.includes(inviteToken)) {
-                        tokens.push(inviteToken);
-                        await KeyStore.saveKeyPair('my_invite_tokens', tokens);
-                    }
-
-                    await setupDashboard(false, inviteToken);
-                } else {
-                    // ★他人のリンクだった場合など、登録に失敗した場合は元のトークンにフォールバックする
-                    const prevToken = await KeyStore.getKeyPair('last_invite_token');
-                    await setupDashboard(false, prevToken);
-                }
-
+                await setupDashboard(false, inviteToken);
                 if (inviteTokenUrl) {
                     window.history.replaceState({}, document.title, window.location.pathname);
                 }
@@ -715,67 +696,31 @@ async function setupDashboard(isHost, inviteToken = null) {
         if (isHost) {
             const hostEmail = await KeyStore.getKeyPair('publichat_host_email') || '';
             const expTimestamp = await KeyStore.getKeyPair('publichat_coupon_exp');
-            let expStr = I18n.t('exp_unlimited');
-            // ★修正: 'UNLIMITED' が入っている場合は無期限のままにし、数値の場合のみ日付変換する
-            if (expTimestamp && expTimestamp !== 'UNLIMITED') {
-                expStr = new Date(expTimestamp * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + I18n.t('exp_until');
+            let expStr = "無期限";
+            if (expTimestamp) {
+                expStr = new Date(expTimestamp * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + " まで";
             }
-            badge.innerText = I18n.t('role_badge_exp') + expStr;
+            badge.innerText = `有効期限: ${expStr}`;
             badge.style.backgroundColor = '#1976d2';
             badge.style.color = '#fff';
-
-            // ==========================================================
-            // ★追加: ホストの残り日数を計算して既存のバッジに追記
-            // ==========================================================
-            if (expTimestamp && expTimestamp !== 'UNLIMITED') {
-                const now = Math.floor(Date.now() / 1000);
-                const diff = expTimestamp - now;
-                if (diff > 0) {
-                    const days = Math.floor(diff / (24 * 3600));
-                    const hours = Math.floor((diff % (24 * 3600)) / 3600);
-                    if (days > 0) badge.innerText += ` (${I18n.t('time_remain_days', { days: days })})`;
-                    else badge.innerText += ` (${I18n.t('time_remain_hours', { hours: hours })})`;
-                } else {
-                    badge.innerText += ` (${I18n.t('time_expired')})`;
-                }
-            }
-
         } else {
             const guestEmail = await KeyStore.getKeyPair('publichat_guest_email') || '';
             const expTimestamp = await KeyStore.getKeyPair('publichat_guest_exp');
 
             // ★修正: 保存されている期限があれば表示、なければロード完了まで「計算中...」とする
-            let expStr = I18n.t('msg_calc');
-            // ★修正: 'UNLIMITED' の場合は無期限と表示
-            if (expTimestamp === 'UNLIMITED') {
-                expStr = I18n.t('exp_unlimited');
-            } else if (expTimestamp) {
-                expStr = new Date(expTimestamp * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + I18n.t('exp_until');
+            let expStr = "計算中...";
+            if (expTimestamp) {
+                expStr = new Date(expTimestamp * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + " まで";
             }
-            badge.innerText = I18n.t('role_badge_exp') + expStr;
+            badge.innerText = `有効期限: ${expStr}`;
             badge.style.backgroundColor = '#388e3c';
             badge.style.color = '#fff';
-            // ==========================================================
-            // ★追加: ゲストの残り日数を計算して既存のバッジに追記
-            // ==========================================================
-            if (expTimestamp && expTimestamp !== 'UNLIMITED') {
-                const now = Math.floor(Date.now() / 1000);
-                const diff = expTimestamp - now;
-                if (diff > 0) {
-                    const days = Math.floor(diff / (24 * 3600));
-                    const hours = Math.floor((diff % (24 * 3600)) / 3600);
-                    if (days > 0) badge.innerText += ` (${I18n.t('time_remain_days', { days: days })})`;
-                    else badge.innerText += ` (${I18n.t('time_remain_hours', { hours: hours })})`;
-                } else {
-                    badge.innerText += ` (${I18n.t('time_expired')})`;
-                }
-            }
         }
     }
 
     if (isHost) {
         UI.inviteArea.style.display = 'block';
-        UI.inboxList.innerHTML = '<p>' + I18n.t('msg_no_files') + '</p>';
+        UI.inboxList.innerHTML = '<p>送受信したファイルはありません。</p>';
         loadRecipients(true);
         const hostToken = await KeyStore.getKeyPair('publichat_coupon_hash');
         loadInbox(hostToken);
@@ -789,7 +734,7 @@ async function setupDashboard(isHost, inviteToken = null) {
 
 async function loadRecipients(isHost) {
     try {
-        UI.recipientSelect.innerHTML = `<option value="">${I18n.t('select_dest')}</option>`;
+        UI.recipientSelect.innerHTML = '<option value="">-- 送信先を選択 --</option>';
         if (isHost) {
             const token = await KeyStore.getKeyPair('publichat_coupon_hash');
             const res = await fetch(`${API_BASE_URL}/users`, {
@@ -803,9 +748,7 @@ async function loadRecipients(isHost) {
                 return;
             }
 
-
-
-            if (!res.ok) throw new Error(I18n.t('err_fetch_users'));
+            if (!res.ok) throw new Error("ユーザー一覧の取得に失敗しました。");
             const data = await res.json();
             data.users.forEach(user => {
                 const option = document.createElement('option');
@@ -818,30 +761,7 @@ async function loadRecipients(isHost) {
 
                 // ★修正: バックエンドから来た role に応じてアイコンを付与
                 const icon = user.role === 'HOST' ? '👑 ' : '👤 ';
-                let displayText = icon + (user.title ? `${user.title} (${displayEmail})` : displayEmail);
-
-                // ==========================================================
-                // ★追加: ゲストの残り日数を計算してプルダウンに表示
-                // ==========================================================
-                if (user.role !== 'HOST' && user.exp !== undefined) {
-                    if (user.exp === null) {
-                        displayText += " (" + I18n.t('exp_unlimited') + ")";
-                    } else {
-                        const now = Math.floor(Date.now() / 1000);
-                        const diff = user.exp - now;
-                        if (diff > 0) {
-                            const days = Math.floor(diff / (24 * 3600));
-                            const hours = Math.floor((diff % (24 * 3600)) / 3600);
-                            if (days > 0) displayText += ` (${I18n.t('time_remain_days', { days: days })})`;
-                            else displayText += ` (${I18n.t('time_remain_hours', { hours: hours })})`;
-                        } else {
-                            displayText += ` (${I18n.t('time_expired')})`;
-                        }
-                    }
-                }
-                // ==========================================================
-
-                option.textContent = displayText;
+                option.textContent = icon + (user.title ? `${user.title} (${displayEmail})` : displayEmail);
 
                 UI.recipientSelect.appendChild(option);
             });
@@ -861,7 +781,7 @@ async function loadRecipients(isHost) {
                 },
                 body: JSON.stringify({ inviteTokens: tokens })
             });
-            if (!res.ok) throw new Error(I18n.t('err_fetch_hosts'));
+            if (!res.ok) throw new Error("ホスト一覧の取得に失敗しました。");
             const data = await res.json();
             data.hosts.forEach(host => {
                 const option = document.createElement('option');
@@ -873,7 +793,7 @@ async function loadRecipients(isHost) {
 
                 // ★修正: ゲストから見た送信先は常にホストなので王冠アイコンを付与
                 const icon = '👑 ';
-                option.textContent = icon + (host.title ? `${host.title} (${host.email})` : `${I18n.t('role_host')}: ${host.email}`);
+                option.textContent = icon + (host.title ? `${host.title} (${host.email})` : `ホスト: ${host.email}`);
 
                 UI.recipientSelect.appendChild(option);
             });
@@ -887,7 +807,7 @@ async function loadRecipients(isHost) {
 document.addEventListener('click', async (e) => {
     if (e.target.id === 'send-btn') {
         const recipientValue = UI.recipientSelect.value;
-        if (!recipientValue) return alert(I18n.t('alert_select_dest'));
+        if (!recipientValue) return alert("送信先を選択してください。");
 
         const parsed = JSON.parse(recipientValue);
         // ★修正: parsed.publicKey が存在しない場合、publicKeys配列の先頭要素を取得するよう変更
@@ -899,11 +819,11 @@ document.addEventListener('click', async (e) => {
         const message = UI.messageInput.value;
 
         if (!bPubB64) {
-            alert(I18n.t('alert_select_dest'));
+            alert("送信先を選択してください。");
             return;
         }
         if (!fileInput.files.length && !message) {
-            alert(I18n.t('alert_select_file'));
+            alert("ファイルを選択するか、メッセージを入力してください。");
             return;
         }
         // ★追加: ファイルのサイズ上限とストレージ容量の事前チェック
@@ -914,19 +834,19 @@ document.addEventListener('click', async (e) => {
             // ★変更: ハードコードの MAX_FILE_SIZE_MB ではなく、APIから取得した currentMaxFileSizeBytes を使用
             if (files[i].size > currentMaxFileSizeBytes) {
                 const maxMB = currentMaxFileSizeBytes / (1024 * 1024);
-                alert(I18n.t('alert_file_size', { name: files[i].name, size: maxMB }));
+                alert(`「${files[i].name}」のファイルサイズが上限（${maxMB}MB）を超えています。`);
                 return;
             }
         }
 
         // 合計ストレージ容量のチェック
         if (currentUsedStorageBytes + totalSendSize > currentMaxStorageBytes) {
-            alert(I18n.t('alert_storage_limit'));
+            alert(`ストレージ容量の上限を超えるため送信できません。不要な送信済みファイルを削除して空き容量を確保してください。`);
             return;
         }
         const file = fileInput.files[0];
         UI.sendBtn.disabled = true;
-        UI.sendBtn.innerText = I18n.t('btn_sending');
+        UI.sendBtn.innerText = "送信中...";
 
         try {
             console.log("暗号化プロセスを開始します...");
@@ -954,7 +874,7 @@ document.addEventListener('click', async (e) => {
                 );
             }
 
-            alert(I18n.t('alert_send_complete'));
+            alert("送信が完了しました！");
 
             UI.messageInput.value = "";
             UI.fileInput.value = "";
@@ -968,10 +888,10 @@ document.addEventListener('click', async (e) => {
             }
         } catch (e) {
             console.error("送信エラー:", e);
-            alert(I18n.t('alert_error') + e.message);
+            alert("送信処理中にエラーが発生しました: " + e.message);
         } finally {
             UI.sendBtn.disabled = false;
-            UI.sendBtn.innerText = I18n.t('btn_send_normal');
+            UI.sendBtn.innerText = "送信";
         }
     }
 });
@@ -981,13 +901,13 @@ document.addEventListener('click', async (e) => {
     if (e.target.id === 'login-btn') {
         const code = UI.couponInput.value;
         if (!code) {
-            alert(I18n.t('alert_input_coupon'));
+            alert("クーポンコードを入力してください。");
             return;
         }
 
         console.log("ログイン処理を開始します...");
         UI.loginBtn.disabled = true;
-        UI.loginBtn.innerText = I18n.t('btn_authenticating');
+        UI.loginBtn.innerText = "認証中...";
 
         // ★追加: 入力欄をクリア
         UI.couponInput.value = '';
@@ -1001,14 +921,7 @@ document.addEventListener('click', async (e) => {
                 body: JSON.stringify({ hash: roomKeyHashB64 })
             });
 
-            if (!res.ok) {
-                let errorMsg = I18n.t('err_invalid_coupon');
-                try {
-                    const errData = await res.json();
-                    if (errData.error) errorMsg = errData.error;
-                } catch (e) { }
-                throw new Error(errorMsg);
-            }
+            if (!res.ok) throw new Error("無効なクーポンコードです。");
 
             const data = await res.json();
 
@@ -1027,7 +940,7 @@ document.addEventListener('click', async (e) => {
             alert(e.message);
         } finally {
             UI.loginBtn.disabled = false;
-            UI.loginBtn.innerText = I18n.t('btn_join');
+            UI.loginBtn.innerText = "参加";
         }
     }
 
@@ -1035,17 +948,17 @@ document.addEventListener('click', async (e) => {
     if (e.target.id === 'verify-btn') {
         const token = UI.verificationTokenInput.value;
         if (!token) {
-            alert(I18n.t('placeholder_auth'));
+            alert("認証コードを入力してください。");
             return;
         }
         if (!pendingHostHash) {
-            alert(I18n.t('alert_invalid_session'));
+            alert("認証セッションが無効です。最初からやり直してください。");
             showSection('login');
             return;
         }
 
         UI.verifyBtn.disabled = true;
-        UI.verifyBtn.innerText = I18n.t('btn_verifying');
+        UI.verifyBtn.innerText = "確認中...";
 
         try {
             const res = await fetch(`${API_BASE_URL}/verify-host`, {
@@ -1056,7 +969,7 @@ document.addEventListener('click', async (e) => {
 
             if (!res.ok) {
                 const err = await res.json();
-                throw new Error(err.error || I18n.t('err_auth_failed'));
+                throw new Error(err.error || "認証に失敗しました。");
             }
 
             // ★追加: 認証成功後、入力欄をクリア
@@ -1070,7 +983,7 @@ document.addEventListener('click', async (e) => {
             alert(err.message);
         } finally {
             UI.verifyBtn.disabled = false;
-            UI.verifyBtn.innerText = I18n.t('btn_verify_normal');
+            UI.verifyBtn.innerText = "認証する";
         }
     }
 
@@ -1080,26 +993,18 @@ document.addEventListener('click', async (e) => {
         showSection('login');
     }
 
-    // ★変更: ログイン画面およびオンボーディング画面の初期化ボタン処理
-    if (e.target.id === 'init-app-btn' || e.target.id === 'init-app-onboarding-btn') {
-        if (!confirm(I18n.t('confirm_init_all'))) return;
+    // ★追加: ログイン画面の初期化ボタン処理
+   if (e.target.id === 'init-app-btn') {
+        if (!confirm("この端末に記憶されているすべてのデータ（鍵、セッション等）を完全に初期化しますか？\nこの操作は元に戻せません。")) return;
 
         try {
             await KeyStore.clearAllData();
-            alert(I18n.t('alert_init_complete'));
-            // ★変更: URLパラメータ（招待リンク等）を消去してルートに戻すように変更
-            window.location.href = window.location.pathname;
+            alert("初期化が完了しました。ページを再読み込みします。");
+            location.reload();
         } catch (err) {
             console.error("初期化エラー詳細:", err); // ★追加: エラー詳細をコンソールに出力
-            alert(I18n.t('alert_init_error') + err.message); // ★変更: アラートにエラーメッセージを含める
+            alert("初期化中にエラーが発生しました。\n詳細: " + err.message); // ★変更: アラートにエラーメッセージを含める
         }
-    }
-
-    // ★追加: 言語切り替えボタンのクリックイベント
-    if (e.target.id === 'lang-toggle-btn') {
-        I18n.toggleLang();
-        // 動的に生成されたDOM要素を反映させるためページをリロードする
-        location.reload();
     }
 });
 
@@ -1164,7 +1069,7 @@ document.addEventListener('click', async (e) => {
     if (e.target.id === 'generate-keys-btn') {
         const guestEmail = UI.guestEmail ? UI.guestEmail.value : null;
         if (!guestEmail) {
-            alert(I18n.t('alert_input_email'));
+            alert("メールアドレスを入力してください。");
             return;
         }
 
@@ -1210,27 +1115,19 @@ document.addEventListener('click', async (e) => {
 
             if (!res.ok) {
                 const errData = await res.json();
-                throw new Error(errData.error || I18n.t('err_pubkey_reg_failed'));
+                throw new Error(errData.error || "公開鍵の登録に失敗しました。");
             }
 
             await KeyStore.saveKeyPair('last_invite_token', inviteToken);
             await KeyStore.saveKeyPair('publichat_guest_email', guestEmail);
-
-            // ★追加: 新規登録成功時にマイトークンリストへ追加する
-            let tokens = await KeyStore.getKeyPair('my_invite_tokens') || [];
-            if (!tokens.includes(inviteToken)) {
-                tokens.push(inviteToken);
-                await KeyStore.saveKeyPair('my_invite_tokens', tokens);
-            }
-
-            alert(I18n.t('alert_system_ready'));
+            alert("システムを使用する準備が完了しました！");
             await setupDashboard(false, inviteToken);
             if (inviteToken) {
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
         } catch (err) {
             console.error(err);
-            alert(I18n.t('alert_error') + err.message);
+            alert("エラー: " + err.message);
             UI.generateKeysBtn.style.display = 'block';
             UI.keyGenProgress.style.display = 'none';
         }
@@ -1262,14 +1159,14 @@ document.addEventListener('click', async (e) => {
         const recordId = parsed.recordId;
         const recipientEmail = UI.recipientSelect.options[UI.recipientSelect.selectedIndex].text;
 
-        if (!recordId) return alert(I18n.t('alert_no_del_info'));
+        if (!recordId) return alert("削除に必要な情報がありません。");
 
         // 確認ダイアログ
-        if (!confirm(I18n.t('confirm_del_contact', { email: recipientEmail }))) return;
+        if (!confirm(`${recipientEmail} を送信先リストから削除しますか？\n（ゲストユーザーの場合は、この操作によりゲストのアクセス権もシステムから完全に削除されます）`)) return;
 
         const token = await KeyStore.getKeyPair('publichat_coupon_hash');
         e.target.disabled = true;
-        e.target.innerText = I18n.t('btn_deleting');
+        e.target.innerText = "削除中...";
 
         try {
             const res = await fetch(`${API_BASE_URL}/contact?recordId=${encodeURIComponent(recordId)}`, {
@@ -1277,8 +1174,8 @@ document.addEventListener('click', async (e) => {
                 headers: { "Authorization": `Bearer ${token}` }
             });
 
-            if (!res.ok) throw new Error(I18n.t('err_delete_failed'));
-            alert(I18n.t('alert_del_complete'));
+            if (!res.ok) throw new Error("削除に失敗しました。");
+            alert("削除が完了しました。");
 
             // 削除完了後、送信先リストを再読み込みしてボタンを隠す
             loadRecipients(true);
@@ -1286,13 +1183,14 @@ document.addEventListener('click', async (e) => {
             e.target.style.display = 'none';
         } catch (err) {
             console.error(err);
-            alert(I18n.t('alert_error') + err.message);
+            alert("エラー: " + err.message);
         } finally {
             e.target.disabled = false;
-            e.target.innerText = I18n.t('btn_delete');
+            e.target.innerText = "削除";
         }
     }
 });
+
 
 async function loadInbox(token) {
     try {
@@ -1303,7 +1201,7 @@ async function loadInbox(token) {
         });
 
         if (res.status === 401) {
-            alert(I18n.t('alert_session_expired'));
+            alert("セッションの有効期限が切れているか、無効なアクセスです。ページを再読み込みします。");
 
             const currentHash = await KeyStore.getKeyPair('publichat_coupon_hash');
             if (currentHash === token) {
@@ -1322,7 +1220,7 @@ async function loadInbox(token) {
             return;
         }
 
-        if (!res.ok) throw new Error(I18n.t('err_fetch_inbox'));
+        if (!res.ok) throw new Error("受信箱の取得に失敗しました。");
 
         const data = await res.json();
 
@@ -1344,30 +1242,12 @@ async function loadInbox(token) {
             const currentHash = await KeyStore.getKeyPair('publichat_coupon_hash');
             // ゲストモードの時のみ更新する
             if (!currentHash) {
-                // ★修正: APIから null(無制限) が返ってきた場合は 'UNLIMITED' として保存する
-                await KeyStore.saveKeyPair('publichat_guest_exp', data.exp === null ? 'UNLIMITED' : data.exp);
+                await KeyStore.saveKeyPair('publichat_guest_exp', data.exp);
                 const badge = document.getElementById('user-role-badge');
                 if (badge) {
                     const guestEmail = await KeyStore.getKeyPair('publichat_guest_email') || '';
-                    const expStr = data.exp ? new Date(data.exp * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + I18n.t('exp_until') : I18n.t('exp_unlimited');
-                    badge.innerText = I18n.t('role_badge_exp') + expStr;
-
-                    // ==========================================================
-                    // ★追加: 更新された最新の残り日数を計算してバッジに追記
-                    // ==========================================================
-                    if (data.exp) {
-                        const now = Math.floor(Date.now() / 1000);
-                        const diff = data.exp - now;
-                        if (diff > 0) {
-                            const days = Math.floor(diff / (24 * 3600));
-                            const hours = Math.floor((diff % (24 * 3600)) / 3600);
-                            if (days > 0) badge.innerText += ` (${I18n.t('time_remain_days', { days: days })})`;
-                            else badge.innerText += ` (${I18n.t('time_remain_hours', { hours: hours })})`;
-                        } else {
-                            badge.innerText += ` (${I18n.t('time_expired')})`;
-                        }
-                    }
-                    // ==========================================================
+                    const expStr = data.exp ? new Date(data.exp * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + " まで" : "無期限";
+                    badge.innerText = `有効期限: ${expStr}`;
                 }
             }
         }
@@ -1400,7 +1280,7 @@ async function loadInbox(token) {
                     }
                 } else {
                     // ゲスト：利用量のみ
-                    storageUsageDisplay.innerText = `(${I18n.t('label_usage')} ${usedMB}MB)`;
+                    storageUsageDisplay.innerText = `(利用量: ${usedMB}MB)`;
                 }
             }
         }
@@ -1410,7 +1290,7 @@ async function loadInbox(token) {
 
         if (data.shares.length === 0) {
             // ★修正
-            inboxList.innerHTML = '<p>' + I18n.t('msg_no_messages') + '</p>';
+            inboxList.innerHTML = '<p>送受信したメッセージはありません。</p>';
             return;
         }
 
@@ -1431,13 +1311,13 @@ async function loadInbox(token) {
 
             const dateStr = new Date(share.createdAt * 1000).toLocaleString();
 
-            let roleLabel = isSentByMe ? I18n.t('role_dest') : I18n.t('role_sender');
-            let targetStr = I18n.t('unknown');
+            let roleLabel = isSentByMe ? "宛先" : "送信者";
+            let targetStr = "不明";
             let targetIcon = "👤"; // ★追加: デフォルトはゲストアイコン
             // ★修正: 送信先リストの表示ロジックに合わせて一元化
             let targetEmail = isSentByMe ? share.recipientEmail : share.senderEmail;
             // ヘルパー関数を使う場合、自動エスケープされるため escapeHtml は不要になります
-            let displayEmail = targetEmail ? targetEmail : I18n.t('unknown');
+            let displayEmail = targetEmail ? targetEmail : "不明";
             let targetTitle = isSentByMe ? share.recipientTitle : share.senderTitle;
             let targetRole = isSentByMe ? share.recipientRole : share.senderRole;
 
@@ -1446,13 +1326,13 @@ async function loadInbox(token) {
                 targetStr = targetTitle ? `${targetTitle} (${displayEmail})` : displayEmail;
             } else {
                 targetIcon = "👑 ";
-                targetStr = targetTitle ? `${targetTitle} (${displayEmail})` : `${I18n.t('role_host')}: ${displayEmail}`;
+                targetStr = targetTitle ? `${targetTitle} (${displayEmail})` : `ホスト: ${displayEmail}`;
             }
 
             const rawSuffix = share.objectKey.split('/').pop();
             const isMessageOnly = share.isMessageOnly || rawSuffix.endsWith('_msg.crypted') || rawSuffix.includes('message_only');
 
-            let displayFileName = I18n.t('file_attachment');
+            let displayFileName = '添付ファイル';
 
             if (isMessageOnly) {
                 displayFileName = '';
@@ -1496,10 +1376,10 @@ async function loadInbox(token) {
                     }
                 }
             } else if (isSentByMe) {
-                displayFileName = I18n.t('file_attached');
+                displayFileName = '添付ファイルあり';
             }
 
-            const btnText = isMessageOnly ? I18n.t('btn_recv') : I18n.t('btn_recv_dl');
+            const btnText = isMessageOnly ? "受信" : "受信してダウンロード";
 
             // --- ここから el() を使った安全な DOM 構築 ---
 
@@ -1516,19 +1396,19 @@ async function loadInbox(token) {
             let readBadgeEl;
             if (isSentByMe) {
                 if (isRead) {
-                    readBadgeEl = el('span', { style: 'background: #e0e0e0; color: #666; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, I18n.t('status_read'));
+                    readBadgeEl = el('span', { style: 'background: #e0e0e0; color: #666; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, '既読');
                 } else {
-                    readBadgeEl = el('span', { style: 'background: #bbdefb; color: #1565c0; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, I18n.t('status_unread'));
+                    readBadgeEl = el('span', { style: 'background: #bbdefb; color: #1565c0; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, '未読');
                 }
             } else {
                 if (!isRead) {
-                    readBadgeEl = el('span', { className: 'read-badge', style: 'background: #ffcdd2; color: #c62828; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, I18n.t('status_unread'));
+                    readBadgeEl = el('span', { className: 'read-badge', style: 'background: #ffcdd2; color: #c62828; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, '未読');
                 } else {
-                    readBadgeEl = el('span', { style: 'background: #e0e0e0; color: #666; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, I18n.t('status_read'));
+                    readBadgeEl = el('span', { style: 'background: #e0e0e0; color: #666; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; margin-right: 8px;' }, '既読');
                 }
             }
 
-            const dateSpan = el('span', {}, `${isSentByMe ? I18n.t('label_sent_at') : I18n.t('label_recv_at')}${dateStr}`);
+            const dateSpan = el('span', {}, `${isSentByMe ? '送信日時' : '受信日時'}: ${dateStr}`);
             const headerRow2 = el('div', { style: 'font-size: 0.85em; color: #666; margin-bottom: 8px; display: flex; align-items: center;' }, readBadgeEl, dateSpan);
 
             // 3. 添付ファイル情報
@@ -1544,13 +1424,13 @@ async function loadInbox(token) {
             const actionBtnsArr = [];
             if (isSentByMe) {
                 actionBtnsArr.push(
-                    el('button', { className: 'btn delete-btn', dataset: { shareId: share.shareId }, style: 'padding: 5px 10px; font-size: 0.9em; background-color: #d32f2f;' }, I18n.t('btn_cancel_send'))
+                    el('button', { className: 'btn delete-btn', dataset: { shareId: share.shareId }, style: 'padding: 5px 10px; font-size: 0.9em; background-color: #d32f2f;' }, '送信取消(削除)')
                 );
             } else {
                 actionBtnsArr.push(
                     el('button', { className: 'btn download-btn', dataset: { shareId: share.shareId, objectKey: share.objectKey }, style: 'padding: 5px 10px; font-size: 0.9em;' }, btnText),
-                    el('div', { className: 'progress-msg', style: 'display:none; color: #5c6bc0; font-size: 0.9em;' }, I18n.t('btn_processing')),
-                    el('button', { className: 'btn delete-btn', dataset: { shareId: share.shareId }, style: 'padding: 5px 10px; font-size: 0.9em; background-color: #d32f2f;' }, I18n.t('btn_delete'))
+                    el('div', { className: 'progress-msg', style: 'display:none; color: #5c6bc0; font-size: 0.9em;' }, '処理中...'),
+                    el('button', { className: 'btn delete-btn', dataset: { shareId: share.shareId }, style: 'padding: 5px 10px; font-size: 0.9em; background-color: #d32f2f;' }, '削除')
                 );
             }
             const actionsRowEl = el('div', { className: 'actions-row', style: 'display: flex; align-items: center; gap: 10px; margin-top: 10px;' }, ...actionBtnsArr);
@@ -1565,9 +1445,11 @@ async function loadInbox(token) {
             inboxList.appendChild(itemDiv);
         }
 
+
+
         document.querySelectorAll('.delete-btn').forEach(btn => {
             btn.onclick = async (e) => {
-                if (!confirm(I18n.t('confirm_del_msg'))) return;
+                if (!confirm("このメッセージとファイルを完全に削除しますか？")) return;
                 const targetBtn = e.target;
                 const shareId = targetBtn.getAttribute('data-share-id');
                 targetBtn.disabled = true;
@@ -1577,16 +1459,15 @@ async function loadInbox(token) {
                         method: "DELETE",
                         headers: headers
                     });
-                    if (!res.ok) throw new Error(I18n.t('err_delete_failed'));
-                    alert(I18n.t('alert_del_complete'));
+                    if (!res.ok) throw new Error("削除に失敗しました。");
+                    alert("削除が完了しました。");
                     loadInbox(token);
                 } catch (err) {
-                    alert(I18n.t('alert_error') + err.message);
+                    alert("エラー: " + err.message);
                     targetBtn.disabled = false;
                 }
             };
         });
-
         document.querySelectorAll('.download-btn').forEach(btn => {
             btn.onclick = async (e) => {
                 const targetBtn = e.target;
@@ -1615,14 +1496,14 @@ async function loadInbox(token) {
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
                         a.href = url;
-                        a.download = fileName || I18n.t('default_filename', { time: Date.now() });
+                        a.download = fileName || `decrypted_file_${Date.now()}.bin`;
                         document.body.appendChild(a);
                         a.click();
                         document.body.removeChild(a);
                         URL.revokeObjectURL(url);
-                        progressMsg.innerText = I18n.t('msg_recv_saved');
+                        progressMsg.innerText = "✅ 受信と保存が完了しました";
                     } else {
-                        progressMsg.innerText = I18n.t('msg_recv_done');
+                        progressMsg.innerText = "✅ 受信が完了しました";
                     }
                     progressMsg.style.color = "#2e7d32";
                     // ★追加: 受信完了時にUI上のバッジを「既読」に書き換える
@@ -1631,7 +1512,7 @@ async function loadInbox(token) {
                     if (badge) {
                         badge.style.background = "#e0e0e0";
                         badge.style.color = "#666";
-                        badge.innerText = I18n.t('status_read');
+                        badge.innerText = "既読";
                         badge.classList.remove("read-badge");
                     }
                 } catch (err) {
@@ -1644,7 +1525,7 @@ async function loadInbox(token) {
                     } else {
                         // 本当のシステムエラーやネットワークエラーの場合
                         console.error("復号エラー:", err);
-                        progressMsg.innerText = I18n.t('alert_error') + err.message;
+                        progressMsg.innerText = "エラー: " + err.message;
                         progressMsg.style.color = "#da3633"; // エラー色(赤)
                         targetBtn.disabled = false; // 通信エラー等の場合は再試行できるようにボタンを復活
                     }
@@ -1654,19 +1535,19 @@ async function loadInbox(token) {
 
     } catch (e) {
         console.error("Inboxロードエラー:", e);
-        document.getElementById('inbox-list').innerHTML = `<p style="color:red;">${I18n.t('err_load_inbox')}</p>`;
+        document.getElementById('inbox-list').innerHTML = '<p style="color:red;">受信箱の読み込みに失敗しました。</p>';
     }
 }
 
 document.addEventListener('click', async (e) => {
     if (e.target.id === 'send-invite-btn') {
         const email = UI.inviteEmail.value;
-        if (!email) return alert(I18n.t('placeholder_invite'));
+        if (!email) return alert("招待する人のメールアドレスを入力してください。");
 
         const senderHash = await KeyStore.getKeyPair('publichat_coupon_hash');
         const hostEmail = await KeyStore.getKeyPair('publichat_host_email');
         if (email === hostEmail) {
-            alert(I18n.t('alert_invite_self'));
+            alert("自分自身のメールアドレスを招待することはできません。");
             return;
         }
 
@@ -1690,14 +1571,14 @@ document.addEventListener('click', async (e) => {
                 },
                 body: JSON.stringify({ inviteToken, email, senderHash, hostPublicKey: hostPublicKeyB64 })
             });
-
+            
             // ★修正: サーバーから返されたエラーメッセージを取り出して表示するように変更
             if (!res.ok) {
-                let errorMsg = I18n.t('err_invite_reg_failed');
+                let errorMsg = "招待情報の登録に失敗しました。";
                 try {
                     const errData = await res.json();
                     if (errData.error) errorMsg = errData.error;
-                } catch (e) { }
+                } catch (e) {}
                 throw new Error(errorMsg);
             }
 
@@ -1710,20 +1591,20 @@ document.addEventListener('click', async (e) => {
             await navigator.clipboard.writeText(inviteUrl);
 
             if (data.status === "already_registered") {
-                alert(I18n.t('alert_already_reg', { email: email }));
+                alert(`✅ ${email} は既に登録済みです。\nアクセス用のリンクをメールで再送し、クリップボードにもコピーしました！`);
             } else if (data.status === "already_invited") {
-                alert(I18n.t('alert_already_invited', { email: email }));
+                alert(`✅ ${email} は招待済み（未登録）です。\n招待メールを再送し、リンクをクリップボードにもコピーしました！`);
             } else {
-                alert(I18n.t('alert_invite_sent', { email: email }));
+                alert(`✅ ${email} 宛に新規招待メールを送信し、リンクをコピーしました！`);
             }
             UI.inviteEmail.value = '';
         } catch (err) {
-            alert(I18n.t('alert_error') + err.message);
+            alert("エラー: " + err.message);
             // ★修正: 上限エラーなどの意図的なサーバーエラーの場合は、不要なURLコピープロンプトを出さないようにする
             if (!err.message.includes("上限")) {
                 const baseUrl = window.location.origin + window.location.pathname;
                 const inviteUrl = `${baseUrl}?invite=${inviteToken}`;
-                prompt(I18n.t('prompt_copy_url'), inviteUrl);
+                prompt("以下のURLをコピーしてください:", inviteUrl);
             }
         }
     }
@@ -1770,16 +1651,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 const displayName = names.length > 50 ? names.substring(0, 50) + '...' : names;
 
                 spanContent = el('span', {},
-                    I18n.t('drop_selected'),
+                    '選択済み: ',
                     el('strong', {}, displayName), // ファイル名は安全なテキストノードとして挿入される
                     el('br'),
-                    el('span', { style: 'font-size:0.8em; color:#666;' }, I18n.t('drop_change'))
+                    el('span', { style: 'font-size:0.8em; color:#666;' }, 'クリックで変更')
                 );
             } else {
                 spanContent = el('span', {},
-                    I18n.t('drop_zone_line1'),
+                    'ファイルをここにドロップ',
                     el('br'),
-                    I18n.t('drop_zone_line2')
+                    'またはクリックして選択'
                 );
             }
 
@@ -1838,5 +1719,6 @@ document.addEventListener('click', async (e) => {
         }
     }
 });
+
 
 document.addEventListener('DOMContentLoaded', init);
